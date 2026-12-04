@@ -46,7 +46,7 @@ export function filterByImportStatus<T extends { importStatus?: string | null }>
 export function ImportFilterTabs({ value, onChange, counts, total }: { value: ImportFilter; onChange: (value: ImportFilter) => void; counts: ReturnType<typeof importCounts>; total: number }) {
   const options: Array<[ImportFilter, string]> = [
     ["all", `Todos (${total})`],
-    ["pending_confirmation", `Aguardando conferência (${counts.pending})`],
+    ["pending_confirmation", `Pendentes (${counts.pending})`],
     ["confirmed", `Conferidos (${counts.confirmed})`],
   ];
   return (
@@ -70,7 +70,7 @@ export function ImportPanel({ counts, editable, onImport }: { counts: ReturnType
             Importar cria cópias no inventário oficial para facilitar a conferência. O pré-inventário não é alterado nem esvaziado.
           </p>
           <p className="mt-2 text-xs font-semibold text-[#4e6559]">
-            {counts.imported} importado(s) · {counts.pending} aguardando conferência · {counts.confirmed} conferido(s)
+            {counts.imported} importado(s) · {counts.pending} pendente(s) · {counts.confirmed} conferido(s)
           </p>
         </div>
         {editable && (
@@ -125,7 +125,7 @@ export function ImportDialog({ open, onOpenChange, schoolId, year, onDone }: { o
         <DialogHeader>
           <DialogTitle>Importar bens do pré-inventário</DialogTitle>
           <DialogDescription>
-            Os bens serão copiados do pré-inventário de {preview.data?.sourceYear ?? year} para o inventário oficial e ficarão aguardando conferência. O pré-inventário não é alterado.
+            Os bens serão copiados do pré-inventário de {preview.data?.sourceYear ?? year} para o inventário oficial e sinalizados como pendentes para verificação. O pré-inventário não é alterado.
           </DialogDescription>
         </DialogHeader>
         {preview.isLoading ? (

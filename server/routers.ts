@@ -552,7 +552,7 @@ export const appRouter = router({
           // O bem tem de ser deste ciclo oficial e ter vindo do pré-inventário.
           if (current.cycleId !== cycle.id || current.importStatus == null) throw accessDenied();
           if (current.importStatus !== "pending_confirmation") {
-            throw new TRPCError({ code: "CONFLICT", message: "Este bem já foi conferido ou não está aguardando conferência." });
+            throw new TRPCError({ code: "CONFLICT", message: "Este bem já foi conferido ou não está mais pendente." });
           }
           if (fields.propertyNumber !== NO_PROPERTY_NUMBER) {
             const duplicate = await tx

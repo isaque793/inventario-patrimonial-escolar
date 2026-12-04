@@ -58,14 +58,14 @@ describe("inventory.submit", () => {
 
     it("bloqueia no servidor enquanto houver bem importado pendente, mesmo com subcomissão e itens", async () => {
       withItems([{ id: 1, importStatus: "confirmed" }, { id: 2, importStatus: "pending_confirmation" }, { id: 3, importStatus: "pending_confirmation" }]);
-      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("2 patrimônios aguardando conferência") });
+      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("2 patrimônios pendentes") });
       expect(mocks.updates).toEqual([]);
       expect(mocks.history).toEqual([]);
     });
 
     it("usa o singular quando falta apenas um bem", async () => {
       withItems([{ id: 1, importStatus: "pending_confirmation" }]);
-      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ message: expect.stringContaining("1 patrimônio aguardando conferência") });
+      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ message: expect.stringContaining("1 patrimônio pendente") });
     });
 
     it("libera quando todos os importados foram conferidos, incluindo bens cadastrados manualmente", async () => {

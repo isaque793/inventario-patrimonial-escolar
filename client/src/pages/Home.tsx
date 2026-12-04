@@ -142,7 +142,7 @@ function SchoolWorkspace({ cycleType, year, setYear, isManager, viewerId }: { cy
       } as typeof old));
       await Promise.all([utils.inventory.findImportedItem.invalidate(), utils.management.dashboard.invalidate()]);
     },
-    onError: error => toast.error(error.message || "Não foi possível confirmar a conferência. O bem continua aguardando conferência."),
+    onError: error => toast.error(error.message || "Não foi possível confirmar a conferência. O bem continua pendente."),
   });
   const deleteItem = trpc.inventory.deleteItem.useMutation({ onSuccess: () => { toast.success("Item removido."); void overviewQuery.refetch(); } });
   const deleteIssue = trpc.inventory.deleteIssue.useMutation({ onSuccess: () => { toast.success("Pendência removida."); void overviewQuery.refetch(); } });

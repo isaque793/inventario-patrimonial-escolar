@@ -24,7 +24,8 @@ describe("estados do bem importado", () => {
 
   it("a situação também aparece em texto (a cor não é o único sinal)", () => {
     const { rerender } = render(<ImportStatusBadge status="pending_confirmation" />);
-    expect(screen.getByText("Aguardando conferência")).toBeInTheDocument();
+    expect(screen.getByText("Pendente")).toBeInTheDocument();
+    expect(screen.queryByText(/aguardando conferência/i)).not.toBeInTheDocument();
     rerender(<ImportStatusBadge status="confirmed" />);
     expect(screen.getByText("Conferido")).toBeInTheDocument();
     rerender(<ImportStatusBadge status={null} />);
@@ -57,6 +58,8 @@ describe("componentes de importação", () => {
   it("filtros mostram as quantidades e avisam a seleção", () => {
     const onChange = vi.fn();
     render(<ImportFilterTabs value="all" onChange={onChange} counts={{ imported: 3, pending: 2, confirmed: 1 }} total={4} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pendentes (2)" }));
+    expect(onChange).toHaveBeenCalledWith("pending_confirmation");
     fireEvent.click(screen.getByRole("button", { name: "Conferidos (1)" }));
     expect(onChange).toHaveBeenCalledWith("confirmed");
     expect(screen.getByRole("button", { name: "Todos (4)" })).toHaveAttribute("aria-pressed", "true");

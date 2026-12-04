@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getConferenceProgress } from "@shared/inventoryCycle";
+import { describePendingConference, getConferenceProgress } from "@shared/inventoryCycle";
 
 describe("getConferenceProgress", () => {
   it("120 de 150 conferidos: 30 pendentes, 80% e bloqueado", () => {
@@ -14,5 +14,11 @@ describe("getConferenceProgress", () => {
   it("um bem excluído deixa de contar como pendente", () => {
     const items = [{ importStatus: "confirmed" }, { importStatus: "pending_confirmation" }];
     expect(getConferenceProgress(items.slice(0, 1)).complete).toBe(true);
+  });
+
+  it("mensagens de pendência não exibem o rótulo antigo e mantêm singular e plural", () => {
+    expect(describePendingConference(1)).toContain("1 patrimônio pendente");
+    expect(describePendingConference(2)).toContain("2 patrimônios pendentes");
+    expect(describePendingConference(2)).not.toMatch(/aguardando conferência/i);
   });
 });

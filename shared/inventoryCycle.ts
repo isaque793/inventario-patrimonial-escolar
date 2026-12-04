@@ -24,7 +24,7 @@ export const IMPORT_STATUS_COLORS: Record<ImportStatus, string> = {
 };
 
 export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
-  pending_confirmation: "Aguardando conferência",
+  pending_confirmation: "Pendente",
   confirmed: "Conferido",
 };
 
@@ -44,6 +44,6 @@ export function getConferenceProgress(items: ReadonlyArray<{ importStatus?: stri
 
 export function describePendingConference(pending: number) {
   return pending === 1
-    ? "Existe 1 patrimônio aguardando conferência. A escola precisa concluir a verificação antes de submeter o inventário."
-    : `Existem ${pending} patrimônios aguardando conferência. A escola precisa concluir a verificação antes de submeter o inventário.`;
+    ? "Existe 1 patrimônio pendente. A escola precisa concluir a verificação antes de submeter o inventário."
+    : `Existem ${pending} patrimônios pendentes. A escola precisa concluir a verificação antes de submeter o inventário.`;
 }
