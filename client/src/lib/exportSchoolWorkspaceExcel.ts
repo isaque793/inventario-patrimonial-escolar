@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx-js-style";
+import { SRE_SCHOOL_DIRECTORY } from "./sreSchoolDirectory";
 
 // Planilha da escola: mesmas abas do espaço da escola (inventário detalhado,
 // resumo consolidado e pendências), com a identidade visual das exportações do admin.
@@ -30,9 +31,19 @@ export type SchoolWorkspaceExportIssue = {
   sei?: string | null;
 };
 
+type SchoolExportIdentity = {
+  name: string;
+  schoolCode?: string | null;
+  city?: string | null;
+  address?: string | null;
+  email?: string | null;
+  siadCode?: string | null;
+};
+
 export type SchoolWorkspaceExportInput = {
   year: number;
-  school: { name: string; schoolCode?: string | null; city?: string | null };
+  school: SchoolExportIdentity;
+  schoolsForExport?: SchoolExportIdentity[];
   items: SchoolWorkspaceExportItem[];
   consolidated: Array<{ expenseCode: string; element: string; quantity: number; totalValue: number }>;
   issues: SchoolWorkspaceExportIssue[];
@@ -54,6 +65,7 @@ const thinBorder = {
 };
 const titleStyle = { fill: { patternType: "solid", fgColor: { rgb: "0B5D4B" } }, font: { bold: true, color: { rgb: "FFFFFF" }, sz: 16 }, alignment: { horizontal: "left", vertical: "center" } };
 const subtitleStyle = { fill: { patternType: "solid", fgColor: { rgb: "EAF3EE" } }, font: { bold: true, color: { rgb: "173B30" } }, alignment: { horizontal: "left", vertical: "center" }, border: thinBorder };
+const schoolInfoStyle = { ...subtitleStyle, font: { ...subtitleStyle.font, bold: false, sz: 10 }, alignment: { ...subtitleStyle.alignment, wrapText: true } };
 const headerMain = { fill: { patternType: "solid", fgColor: { rgb: "0B5D4B" } }, font: { bold: true, color: { rgb: "FFFFFF" } }, alignment: { horizontal: "center", vertical: "center", wrapText: true }, border: thinBorder };
 const headerDetail = { ...headerMain, fill: { patternType: "solid", fgColor: { rgb: "2F6F5E" } } };
 const headerAction = { ...headerMain, fill: { patternType: "solid", fgColor: { rgb: "7A5A00" } } };
@@ -81,29 +93,38 @@ function setStyle(sheet: XLSX.WorkSheet, address: string, style: any) {
   sheet[address] = cell;
 }
 
-// Monta uma aba com título (linha 1), subtítulo (linha 2), cabeçalho (linha 3),
-// dados zebrados e, opcionalmente, uma linha de total ao final.
-function buildTableSheet({ title, subtitle, headers, columns, rows, totalRow }: { title: string; subtitle: string; headers: string[]; columns: ColumnSpec[]; rows: unknown[][]; totalRow?: unknown[] }) {
+// Monta uma aba com título, subtítulo, linhas de identificação das escolas e tabela.
+function buildTableSheet({ title, subtitle, schoolInfoRows, headers, columns, rows, totalRow }: { title: string; subtitle: string; schoolInfoRows: string[]; headers: string[]; columns: ColumnSpec[]; rows: unknown[][]; totalRow?: unknown[] }) {
   const lastCol = headers.length - 1;
-  const sheet = XLSX.utils.aoa_to_sheet([[title], [subtitle], headers, ...rows, ...(totalRow ? [totalRow] : [])].map(row => row.map(sanitizeCell)));
-  const dataEndRow = 3 + rows.length;
+  const headerRowIndex = 2 + schoolInfoRows.length;
+  const dataStartRowIndex = headerRowIndex + 1;
+  const dataEndRow = dataStartRowIndex + rows.length;
+  const sheet = XLSX.utils.aoa_to_sheet([[title], [subtitle], ...schoolInfoRows.map(line => [line]), headers, ...rows, ...(totalRow ? [totalRow] : [])].map(row => row.map(sanitizeCell)));
   const lastRow = dataEndRow + (totalRow ? 1 : 0);
   sheet["!ref"] = `A1:${XLSX.utils.encode_col(lastCol)}${lastRow}`;
   sheet["!cols"] = columns.map(column => ({ wch: column.width }));
-  sheet["!rows"] = [{ hpt: 30 }, { hpt: 20 }, { hpt: 36 }, ...rows.map(() => ({ hpt: 30 })), ...(totalRow ? [{ hpt: 24 }] : [])];
-  sheet["!merges"] = [XLSX.utils.decode_range(`A1:${XLSX.utils.encode_col(lastCol)}1`), XLSX.utils.decode_range(`A2:${XLSX.utils.encode_col(lastCol)}2`)];
-  sheet["!autofilter"] = { ref: `A3:${XLSX.utils.encode_col(lastCol)}${Math.max(dataEndRow, 3)}` };
+  sheet["!rows"] = [{ hpt: 30 }, { hpt: 24 }, ...schoolInfoRows.map(() => ({ hpt: 30 })), { hpt: 36 }, ...rows.map(() => ({ hpt: 30 })), ...(totalRow ? [{ hpt: 24 }] : [])];
+  sheet["!merges"] = [
+    XLSX.utils.decode_range(`A1:${XLSX.utils.encode_col(lastCol)}1`),
+    XLSX.utils.decode_range(`A2:${XLSX.utils.encode_col(lastCol)}2`),
+    ...schoolInfoRows.map((_, index) => XLSX.utils.decode_range(`A${index + 3}:${XLSX.utils.encode_col(lastCol)}${index + 3}`)),
+  ];
+  const headerRowNumber = headerRowIndex + 1;
+  sheet["!autofilter"] = { ref: `A${headerRowNumber}:${XLSX.utils.encode_col(lastCol)}${Math.max(dataEndRow, headerRowNumber)}` };
   sheet["!tabColor"] = "0B5D4B";
 
   for (let col = 0; col <= lastCol; col += 1) {
     setStyle(sheet, XLSX.utils.encode_cell({ r: 0, c: col }), titleStyle);
     setStyle(sheet, XLSX.utils.encode_cell({ r: 1, c: col }), subtitleStyle);
-    setStyle(sheet, XLSX.utils.encode_cell({ r: 2, c: col }), columns[col].header === "detail" ? headerDetail : columns[col].header === "action" ? headerAction : headerMain);
+    for (let rowIdx = 0; rowIdx < schoolInfoRows.length; rowIdx += 1) {
+      setStyle(sheet, XLSX.utils.encode_cell({ r: rowIdx + 2, c: col }), schoolInfoStyle);
+    }
+    setStyle(sheet, XLSX.utils.encode_cell({ r: headerRowIndex, c: col }), columns[col].header === "detail" ? headerDetail : columns[col].header === "action" ? headerAction : headerMain);
   }
   for (let rowIdx = 0; rowIdx < rows.length; rowIdx += 1) {
     const base = rowIdx % 2 === 0 ? bodyAltStyle : bodyStyle;
     columns.forEach((column, col) => {
-      const address = XLSX.utils.encode_cell({ r: rowIdx + 3, c: col });
+      const address = XLSX.utils.encode_cell({ r: dataStartRowIndex + rowIdx, c: col });
       setStyle(sheet, address, { ...base, alignment: { ...base.alignment, horizontal: column.align ?? "left" } });
       if (column.money) sheet[address].z = "R$ #,##0.00";
     });
@@ -141,13 +162,37 @@ function findIssueItem(issue: SchoolWorkspaceExportIssue, items: SchoolWorkspace
 
 const SCHOOL_COLUMN: ColumnSpec = { width: 36, header: "action" };
 
-export function buildSchoolWorkspaceWorkbook({ year, school, items, consolidated, issues, categoryNames, issueLabels, includeSchoolColumn }: SchoolWorkspaceExportInput) {
+const DECREE_LABEL = "Decreto 49.312 de 14 de novembro 2026";
+
+function schoolDirectoryKey(schoolCode?: string | null) {
+  return String(schoolCode ?? "").trim().replace(/\.0$/, "").replace(/^0+(?=\d)/, "");
+}
+
+function schoolContactLine(school: SchoolExportIdentity) {
+  const directory = SRE_SCHOOL_DIRECTORY[schoolDirectoryKey(school.schoolCode)];
+  return [
+    `Endereço: ${school.address || directory?.address || "Não informado"}`,
+    `E-mail: ${directory?.email || school.email || "Não informado"}`,
+    `Código SIAD: ${directory?.siadCode || school.siadCode || "Não informado"}`,
+  ].join(" · ");
+}
+
+function schoolIdentificationLine(school: SchoolExportIdentity) {
+  return [school.name, school.schoolCode ? `INEP ${school.schoolCode}` : null, school.city, DECREE_LABEL].filter(Boolean).join(" · ");
+}
+
+export function buildSchoolWorkspaceWorkbook({ year, school, schoolsForExport, items, consolidated, issues, categoryNames, issueLabels, includeSchoolColumn }: SchoolWorkspaceExportInput) {
   const withSchool = (headers: string[], columns: ColumnSpec[], rows: unknown[][], names: Array<string | undefined>) =>
     includeSchoolColumn
       ? { headers: ["Escola", ...headers], columns: [SCHOOL_COLUMN, ...columns], rows: rows.map((row, index) => [names[index] ?? "", ...row]) }
       : { headers, columns, rows };
 
-  const schoolLine = [school.name, school.schoolCode ? `INEP ${school.schoolCode}` : null, school.city, `Ano ${year}`].filter(Boolean).join(" · ");
+  const schoolLine = includeSchoolColumn
+    ? [school.name, school.city, `Ano ${year}`].filter(Boolean).join(" · ")
+    : [school.name, DECREE_LABEL, school.schoolCode ? `INEP ${school.schoolCode}` : null, school.city, `Ano ${year}`].filter(Boolean).join(" · ");
+  const schoolInfoRows = includeSchoolColumn && schoolsForExport?.length
+    ? schoolsForExport.flatMap(entry => [schoolIdentificationLine(entry), schoolContactLine(entry)])
+    : [schoolContactLine(school)];
 
   const inventoryTotal = items.reduce((sum, item) => sum + Number(item.totalValue || 0), 0);
   const inventoryQuantity = items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
@@ -155,8 +200,9 @@ export function buildSchoolWorkspaceWorkbook({ year, school, items, consolidated
   const inventorySheet = buildTableSheet({
     title: "INVENTÁRIO DETALHADO",
     subtitle: `${schoolLine} · Itens: ${items.length}`,
+    schoolInfoRows,
     ...inventoryTable,
-    totalRow: [...(includeSchoolColumn ? [""] : []), "TOTAL REGISTADO", "", "", "", "", "", inventoryQuantity, "", inventoryTotal, ""],
+    totalRow: [...(includeSchoolColumn ? [""] : []), "TOTAL REGISTRADO", "", "", "", "", "", inventoryQuantity, "", inventoryTotal, ""],
   });
 
   const summaryTotal = consolidated.reduce((sum, row) => sum + Number(row.totalValue || 0), 0);
@@ -164,6 +210,7 @@ export function buildSchoolWorkspaceWorkbook({ year, school, items, consolidated
   const summarySheet = buildTableSheet({
     title: "RESUMO CONSOLIDADO",
     subtitle: `${schoolLine} · Quantidade e valores por código de despesa`,
+    schoolInfoRows,
     headers: SUMMARY_SHEET_HEADERS,
     columns: [{ width: 20, align: "center" }, { width: 44 }, { width: 14, align: "right", header: "detail" }, { width: 20, align: "right", money: true, header: "detail" }],
     rows: consolidated.map(row => [row.expenseCode, row.element || "Não classificado", Number(row.quantity || 0), Number(row.totalValue || 0)]),
@@ -186,6 +233,7 @@ export function buildSchoolWorkspaceWorkbook({ year, school, items, consolidated
   const pendingSheet = buildTableSheet({
     title: "PENDÊNCIAS E OCORRÊNCIAS",
     subtitle: `${schoolLine} · Total de ocorrências: ${issues.length}`,
+    schoolInfoRows,
     ...pendingTable,
   });
 
@@ -202,7 +250,7 @@ export function exportSchoolWorkspaceExcel(input: SchoolWorkspaceExportInput) {
 }
 
 type SchoolRecord = {
-  school: SchoolWorkspaceExportInput["school"];
+  school: SchoolExportIdentity;
   items: SchoolWorkspaceExportItem[];
   issues: SchoolWorkspaceExportIssue[];
 };
@@ -223,6 +271,7 @@ export function buildSchoolsWorkspaceInput({ year, records, categoryNames, issue
   return {
     year,
     school: single ? records[0].school : { name: "Todas as escolas", city: `${records.length} escolas` },
+    schoolsForExport: single ? undefined : records.map(record => record.school),
     items,
     issues,
     consolidated: Array.from(grouped.values()).sort((a, b) => a.expenseCode.localeCompare(b.expenseCode, undefined, { numeric: true })),
