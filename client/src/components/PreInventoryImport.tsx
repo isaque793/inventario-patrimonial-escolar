@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { trpc } from "@/lib/trpc";
 import { IMPORT_STATUS_COLORS, IMPORT_STATUS_LABELS, type ImportStatus } from "@shared/inventoryCycle";
-import { CheckCircle2, Clock3, Loader2, PackagePlus } from "lucide-react";
+import { CheckCircle2, Loader2, PackagePlus } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -12,23 +12,21 @@ export function importRowColor(status: string | null | undefined) {
   return status === "pending_confirmation" || status === "confirmed" ? IMPORT_STATUS_COLORS[status as ImportStatus] : undefined;
 }
 
-/** A cor nunca é a única indicação: o selo sempre traz texto e ícone. */
+/** Exibe um selo apenas para os bens já conferidos. */
 export function ImportStatusBadge({ status }: { status: string | null | undefined }) {
-  if (status !== "pending_confirmation" && status !== "confirmed") return null;
-  const confirmed = status === "confirmed";
-  const Icon = confirmed ? CheckCircle2 : Clock3;
+  if (status !== "confirmed") return null;
   return (
     <span
       data-testid={`import-status-${status}`}
-      className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${confirmed ? "bg-[#cfe8d5] text-[#1f5a35]" : "bg-[#f7e7a4] text-[#7a5a00]"}`}
+      className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#cfe8d5] px-2 py-0.5 text-[10px] font-semibold text-[#1f5a35]"
     >
-      <Icon className="size-3" />
+      <CheckCircle2 className="size-3" />
       {IMPORT_STATUS_LABELS[status as ImportStatus]}
     </span>
   );
 }
 
-export type ImportFilter = "all" | "pending_confirmation" | "confirmed";
+export type ImportFilter = "all" | "confirmed";
 
 export function importCounts(items: Array<{ importStatus?: string | null }> | undefined) {
   const list = items ?? [];
@@ -46,7 +44,6 @@ export function filterByImportStatus<T extends { importStatus?: string | null }>
 export function ImportFilterTabs({ value, onChange, counts, total }: { value: ImportFilter; onChange: (value: ImportFilter) => void; counts: ReturnType<typeof importCounts>; total: number }) {
   const options: Array<[ImportFilter, string]> = [
     ["all", `Todos (${total})`],
-    ["pending_confirmation", `Pendentes (${counts.pending})`],
     ["confirmed", `Conferidos (${counts.confirmed})`],
   ];
   return (

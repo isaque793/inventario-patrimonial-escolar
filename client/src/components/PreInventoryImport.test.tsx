@@ -22,19 +22,17 @@ describe("estados do bem importado", () => {
     expect(importRowColor(undefined)).toBeUndefined();
   });
 
-  it("a situação também aparece em texto (a cor não é o único sinal)", () => {
+  it("oculta o selo pendente e mantém o selo dos bens conferidos", () => {
     const { rerender } = render(<ImportStatusBadge status="pending_confirmation" />);
-    expect(screen.getByText("Pendente")).toBeInTheDocument();
-    expect(screen.queryByText(/aguardando conferência/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Pendente")).not.toBeInTheDocument();
     rerender(<ImportStatusBadge status="confirmed" />);
     expect(screen.getByText("Conferido")).toBeInTheDocument();
     rerender(<ImportStatusBadge status={null} />);
     expect(screen.queryByText("Conferido")).not.toBeInTheDocument();
   });
 
-  it("conta importados, pendentes e conferidos e filtra por situação", () => {
+  it("conta importados e mantém os filtros Todos e Conferidos", () => {
     expect(importCounts(items)).toEqual({ imported: 3, pending: 2, confirmed: 1 });
-    expect(filterByImportStatus(items, "pending_confirmation").map(item => item.id)).toEqual([1, 4]);
     expect(filterByImportStatus(items, "confirmed").map(item => item.id)).toEqual([2]);
     expect(filterByImportStatus(items, "all")).toHaveLength(4);
   });
@@ -55,11 +53,10 @@ describe("componentes de importação", () => {
     expect(screen.queryByRole("button", { name: /importar/i })).not.toBeInTheDocument();
   });
 
-  it("filtros mostram as quantidades e avisam a seleção", () => {
+  it("mostra apenas os filtros Todos e Conferidos", () => {
     const onChange = vi.fn();
     render(<ImportFilterTabs value="all" onChange={onChange} counts={{ imported: 3, pending: 2, confirmed: 1 }} total={4} />);
-    fireEvent.click(screen.getByRole("button", { name: "Pendentes (2)" }));
-    expect(onChange).toHaveBeenCalledWith("pending_confirmation");
+    expect(screen.queryByRole("button", { name: "Pendentes (2)" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Conferidos (1)" }));
     expect(onChange).toHaveBeenCalledWith("confirmed");
     expect(screen.getByRole("button", { name: "Todos (4)" })).toHaveAttribute("aria-pressed", "true");
