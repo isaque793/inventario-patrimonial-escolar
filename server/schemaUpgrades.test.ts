@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applySchemaUpgrades, planSchemaUpgrades, type Queryable } from "./schemaUpgrades";
 
-function fakeDb(tables: Record<string, string[]>, indexes: Record<string, string[]> = {}) {
+function fakeDb(
+  tables: Record<string, string[]>,
+  indexes: Record<string, string[]> = {},
+  columnTypes: Record<string, Record<string, string>> = {},
+) {
   const executed: string[] = [];
   const connection: Queryable = {
     async query(sql: string) {
@@ -12,7 +16,13 @@ function fakeDb(tables: Record<string, string[]>, indexes: Record<string, string
             columns.map(column => {
               // "schoolId!" = coluna NOT NULL
               const notNull = column.endsWith("!");
-              return { tableName: table.toLowerCase(), columnName: column.replace("!", "").toLowerCase(), nullable: notNull ? "NO" : "YES" };
+              const columnName = column.replace("!", "").toLowerCase();
+              return {
+                tableName: table.toLowerCase(),
+                columnName,
+                nullable: notNull ? "NO" : "YES",
+                columnType: columnTypes[table.toLowerCase()]?.[columnName]?.toLowerCase() ?? "",
+              };
             }),
           ),
           [],
@@ -149,5 +159,43 @@ describe("schemaUpgrades", () => {
   it("banco vazio: não mexe (drizzle-kit cria do zero)", async () => {
     const { connection } = fakeDb({});
     expect(await planSchemaUpgrades(connection, "novo")).toEqual([]);
+  });
+
+  it("acrescenta consolidated ao enum de documentos sem alterar os valores existentes", async () => {
+    const { connection, executed } = fakeDb(
+      {
+        schools: ["id", "siadCode"],
+        inventoryDocuments: ["id", "documentType!"],
+        historicalInventoryLoads: ["id", "schoolId", "siadCode"],
+        historicalInventoryItems: ["id"],
+      },
+      { schools: ["school_siad_code_unique"] },
+      { inventorydocuments: { documenttype: "enum('opening_minutes','responsibility_term','closing_minutes')" } },
+    );
+
+    const steps = await applySchemaUpgrades(connection, "prod");
+    expect(steps).toEqual([
+      {
+        description: "Permitir documentos consolidados em inventoryDocuments.documentType",
+        sql: "ALTER TABLE `inventoryDocuments` MODIFY COLUMN `documentType` enum('opening_minutes','responsibility_term','closing_minutes','consolidated') NOT NULL",
+      },
+    ]);
+    expect(executed).toEqual([steps[0].sql]);
+  });
+
+  it("enum de documentos já atualizado: não repete a alteração", async () => {
+    const { connection, executed } = fakeDb(
+      {
+        schools: ["id", "siadCode"],
+        inventoryDocuments: ["id", "documentType!"],
+        historicalInventoryLoads: ["id", "schoolId", "siadCode"],
+        historicalInventoryItems: ["id"],
+      },
+      { schools: ["school_siad_code_unique"] },
+      { inventorydocuments: { documenttype: "enum('opening_minutes','responsibility_term','closing_minutes','consolidated')" } },
+    );
+
+    expect(await planSchemaUpgrades(connection, "prod")).toEqual([]);
+    expect(executed).toEqual([]);
   });
 });

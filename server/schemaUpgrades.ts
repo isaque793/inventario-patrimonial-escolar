@@ -1,6 +1,5 @@
 /**
- * Ajustes de banco que só ACRESCENTAM estrutura (tabelas e colunas novas,
- * todas opcionais). São aplicados automaticamente quando o servidor inicia,
+ * Ajustes de banco compatíveis com versões anteriores. São aplicados automaticamente quando o servidor inicia,
  * para que um deploy nunca rode código novo sobre um banco antigo.
  *
  * Também podem ser rodados à mão (com prévia):
@@ -8,7 +7,7 @@
  *
  * Regras para acrescentar um passo aqui:
  *   - só CREATE TABLE IF NOT EXISTS / ADD COLUMN NULL / CREATE INDEX /
- *     tornar uma coluna opcional (NOT NULL -> NULL);
+ *     tornar uma coluna opcional (NOT NULL -> NULL) / acrescentar valores a ENUMs;
  *   - nunca apagar, renomear ou mudar tipo de nada (única exceção documentada
  *     abaixo: troca do índice único dos ciclos);
  *   - o código antigo tem que continuar funcionando depois do passo.
@@ -69,11 +68,12 @@ export async function planSchemaUpgrades(connection: Queryable, database: string
   );
   const columnRows = await rows(
     connection,
-    "SELECT LOWER(TABLE_NAME) AS tableName, LOWER(COLUMN_NAME) AS columnName, IS_NULLABLE AS nullable FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ?",
+    "SELECT LOWER(TABLE_NAME) AS tableName, LOWER(COLUMN_NAME) AS columnName, IS_NULLABLE AS nullable, LOWER(COLUMN_TYPE) AS columnType FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ?",
     [database],
   );
   const columns = new Set(columnRows.map(row => `${row.tableName}.${row.columnName}`));
   const notNullColumns = new Set(columnRows.filter(row => row.nullable === "NO").map(row => `${row.tableName}.${row.columnName}`));
+  const columnTypes = new Map(columnRows.map(row => [`${row.tableName}.${row.columnName}`, String(row.columnType ?? "")]));
   const indexes = new Set(
     (
       await rows(
@@ -159,6 +159,15 @@ export async function planSchemaUpgrades(connection: Queryable, database: string
         sql: "CREATE INDEX `item_cycle_import_status_idx` ON `inventoryItems` (`cycleId`, `importStatus`)",
       });
     }
+  }
+  if (
+    tables.has("inventorydocuments") &&
+    columnTypes.get("inventorydocuments.documenttype") === "enum('opening_minutes','responsibility_term','closing_minutes')"
+  ) {
+    steps.push({
+      description: "Permitir documentos consolidados em inventoryDocuments.documentType",
+      sql: "ALTER TABLE `inventoryDocuments` MODIFY COLUMN `documentType` enum('opening_minutes','responsibility_term','closing_minutes','consolidated') NOT NULL",
+    });
   }
   if (!tables.has("historicalinventoryloads")) {
     steps.push({ description: "Criar tabela historicalInventoryLoads", sql: CREATE_HISTORICAL_LOADS });
