@@ -15,8 +15,12 @@ function makeDb() {
   const select = () => ({
     from: (table: unknown) => {
       const rows = () => Promise.resolve(rowsFor(table));
-      const result: any = { orderBy: rows, limit: rows, then: (resolve: any, reject: any) => rows().then(resolve, reject) };
-      return { where: () => result, orderBy: rows, then: (resolve: any, reject: any) => rows().then(resolve, reject) };
+      const result: any = {
+        orderBy: () => result,
+        limit: () => result,
+        then: (resolve: any, reject: any) => rows().then(resolve, reject),
+      };
+      return { where: () => result, orderBy: () => result, then: (resolve: any, reject: any) => rows().then(resolve, reject) };
     },
   });
   const insert = () => ({ values: async (values: Row | Row[]) => { mocks.state.inserted.push(Array.isArray(values) ? values : [values]); return [{ insertId: 1 }]; } });
