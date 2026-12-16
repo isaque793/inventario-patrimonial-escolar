@@ -12,9 +12,9 @@ export function importRowColor(status: string | null | undefined) {
   return status === "pending_confirmation" || status === "confirmed" ? IMPORT_STATUS_COLORS[status as ImportStatus] : undefined;
 }
 
-/** Exibe um selo apenas para os bens já conferidos. */
-export function ImportStatusBadge({ status }: { status: string | null | undefined }) {
-  if (status !== "confirmed") return null;
+/** Exibe o selo textual de conferência apenas para quem pode ver esse detalhe. */
+export function ImportStatusBadge({ status, showStatus = true }: { status: string | null | undefined; showStatus?: boolean }) {
+  if (!showStatus || status !== "confirmed") return null;
   return (
     <span
       data-testid={`import-status-${status}`}
@@ -57,7 +57,7 @@ export function ImportFilterTabs({ value, onChange, counts, total }: { value: Im
   );
 }
 
-export function ImportPanel({ counts, editable, onImport }: { counts: ReturnType<typeof importCounts>; editable: boolean; onImport: () => void }) {
+export function ImportPanel({ counts, editable, onImport, showStatusCounts = true }: { counts: ReturnType<typeof importCounts>; editable: boolean; onImport: () => void; showStatusCounts?: boolean }) {
   return (
     <div className="rounded-2xl border border-[#dce7dc] bg-white p-5" data-testid="import-panel">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -66,9 +66,9 @@ export function ImportPanel({ counts, editable, onImport }: { counts: ReturnType
           <p className="mt-1 text-xs leading-5 text-[#6b7d72]">
             Importar cria cópias no inventário oficial para facilitar a conferência. O pré-inventário não é alterado nem esvaziado.
           </p>
-          <p className="mt-2 text-xs font-semibold text-[#4e6559]">
+          {showStatusCounts && <p className="mt-2 text-xs font-semibold text-[#4e6559]">
             {counts.imported} importado(s) · {counts.pending} pendente(s) · {counts.confirmed} conferido(s)
-          </p>
+          </p>}
         </div>
         {editable && (
           <Button className="bg-[#0c4a3e] hover:bg-[#083a31]" onClick={onImport}>

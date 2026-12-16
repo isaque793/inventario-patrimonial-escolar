@@ -27,6 +27,8 @@ describe("estados do bem importado", () => {
     expect(screen.queryByText("Pendente")).not.toBeInTheDocument();
     rerender(<ImportStatusBadge status="confirmed" />);
     expect(screen.getByText("Conferido")).toBeInTheDocument();
+    rerender(<ImportStatusBadge status="confirmed" showStatus={false} />);
+    expect(screen.queryByText("Conferido")).not.toBeInTheDocument();
     rerender(<ImportStatusBadge status={null} />);
     expect(screen.queryByText("Conferido")).not.toBeInTheDocument();
   });
@@ -60,6 +62,11 @@ describe("componentes de importação", () => {
     fireEvent.click(screen.getByRole("button", { name: "Conferidos (1)" }));
     expect(onChange).toHaveBeenCalledWith("confirmed");
     expect(screen.getByRole("button", { name: "Todos (4)" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("oculta os totais textuais de conferência para as escolas", () => {
+    render(<ImportPanel counts={{ imported: 3, pending: 2, confirmed: 1 }} editable={false} onImport={() => undefined} showStatusCounts={false} />);
+    expect(screen.queryByText(/conferido/i)).not.toBeInTheDocument();
   });
 
   it("avisos do formulário: importado pendente x já conferido", () => {
