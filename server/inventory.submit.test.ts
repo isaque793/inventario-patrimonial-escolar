@@ -4,6 +4,7 @@ import type { TrpcContext } from "./_core/context";
 const mocks = vi.hoisted(() => {
   const updates: unknown[] = [];
   const history: unknown[] = [];
+  const cycle = { id: 77, schoolId: 4, year: 2026, status: "draft", type: "pre_inventory" };
   // Itens e integrantes da subcomissão; documentos não são consultados (opcionais).
   const selectResults: unknown[][] = [
     [{ id: 1 }],
@@ -14,12 +15,12 @@ const mocks = vi.hoisted(() => {
     update: vi.fn(() => ({ set: vi.fn((data: unknown) => { updates.push(data); return { where: vi.fn(async () => undefined) }; }) })),
     insert: vi.fn(() => ({ values: vi.fn(async (data: unknown) => { history.push(data); return undefined; }) })),
   };
-  return { db, updates, history, selectResults };
+  return { db, updates, history, selectResults, cycle };
 });
 
 vi.mock("./db", () => ({
   findSchoolMember: vi.fn(),
-  getCycleById: vi.fn(async () => ({ id: 77, schoolId: 4, year: 2026, status: "draft" })),
+  getCycleById: vi.fn(async () => mocks.cycle),
   getManagementCycles: vi.fn(),
   getManagementControlExportData: vi.fn(),
   getManagementIssues: vi.fn(),
@@ -51,27 +52,50 @@ describe("inventory.submit", () => {
     expect(mocks.history).toEqual([expect.objectContaining({ cycleId: 77, action: "submitted", note: "Inventário submetido pela escola.", performedByUserId: 11 })]);
   });
 
-  describe("bloqueio por patrimônios aguardando conferência", () => {
-    const withItems = (items: unknown[]) => { mocks.selectResults.length = 0; mocks.selectResults.push(items, [{ id: 1 }]); mocks.updates.length = 0; mocks.history.length = 0; };
+  describe("submissão com patrimônios importados pendentes", () => {
+    const withItems = (items: unknown[], documents: unknown[] = []) => {
+      mocks.selectResults.length = 0;
+      mocks.selectResults.push(items, [{ id: 1 }], documents);
+      mocks.updates.length = 0;
+      mocks.history.length = 0;
+    };
 
-    beforeEach(() => withItems([]));
-
-    it("bloqueia no servidor enquanto houver bem importado pendente, mesmo com subcomissão e itens", async () => {
-      withItems([{ id: 1, importStatus: "confirmed" }, { id: 2, importStatus: "pending_confirmation" }, { id: 3, importStatus: "pending_confirmation" }]);
-      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("2 patrimônios pendentes") });
-      expect(mocks.updates).toEqual([]);
-      expect(mocks.history).toEqual([]);
+    beforeEach(() => {
+      mocks.cycle.type = "pre_inventory";
+      withItems([]);
     });
 
-    it("usa o singular quando falta apenas um bem", async () => {
-      withItems([{ id: 1, importStatus: "pending_confirmation" }]);
-      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({ message: expect.stringContaining("1 patrimônio pendente") });
-    });
-
-    it("libera quando todos os importados foram conferidos, incluindo bens cadastrados manualmente", async () => {
-      withItems([{ id: 1, importStatus: "confirmed" }, { id: 2, importStatus: "confirmed" }, { id: 3, importStatus: null }]);
+    it("permite submeter o inventário oficial com bem importado pendente se os quatro documentos estão enviados", async () => {
+      mocks.cycle.type = "official";
+      withItems(
+        [{ id: 1, importStatus: "pending_confirmation" }, { id: 2, importStatus: "pending_confirmation" }],
+        [
+          { documentType: "opening_minutes" },
+          { documentType: "responsibility_term" },
+          { documentType: "closing_minutes" },
+          { documentType: "consolidated" },
+        ],
+      );
       await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).resolves.toEqual({ success: true });
       expect(mocks.updates).toEqual([expect.objectContaining({ status: "submitted" })]);
+      expect(mocks.history).toEqual([expect.objectContaining({ action: "submitted" })]);
+    });
+
+    it("continua bloqueando o inventário oficial quando faltar documento obrigatório", async () => {
+      mocks.cycle.type = "official";
+      withItems(
+        [{ id: 1 }],
+        [
+          { documentType: "opening_minutes" },
+          { documentType: "responsibility_term" },
+          { documentType: "closing_minutes" },
+        ],
+      );
+      await expect(appRouter.createCaller(userContext()).inventory.submit({ cycleId: 77 })).rejects.toMatchObject({
+        code: "BAD_REQUEST",
+        message: expect.stringContaining("Consolidado"),
+      });
+      expect(mocks.updates).toEqual([]);
     });
   });
 });

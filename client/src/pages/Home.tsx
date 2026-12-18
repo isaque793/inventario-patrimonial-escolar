@@ -13,7 +13,7 @@ import { canQueryInventoryOverview } from "@/lib/inventoryAccess";
 import { getInventorySubmissionRequirements } from "@/lib/inventorySubmission";
 import { buildHistoricalPrefill, shouldLookupHistorical, type HistoricalPrefill } from "@/lib/historicalPrefill";
 import { trpc } from "@/lib/trpc";
-import { CYCLE_TYPE_LABELS, getConferenceProgress, type CycleType } from "@shared/inventoryCycle";
+import { CYCLE_TYPE_LABELS, type CycleType } from "@shared/inventoryCycle";
 import { Archive, ArrowDownToLine, History, Building2, CheckCircle2, ChevronRight, CircleAlert, ClipboardCheck, FileCheck2, FilePlus2, FileSpreadsheet, FileText, Landmark, Loader2, PencilLine, Plus, ScanLine, Search, Send, ShieldAlert, UserRoundCheck, UsersRound, X, XCircle } from "lucide-react";
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -193,8 +193,7 @@ function SchoolWorkspace({ cycleType, year, setYear, isManager, viewerId }: { cy
   const requiredOfficialDocumentTypes = ["opening_minutes", "responsibility_term", "closing_minutes", "consolidated"];
   const completionSteps = [Boolean(cycle), (overview?.members?.length ?? 0) >= 1, (overview?.items?.length ?? 0) > 0, ...(cycleType === "official" ? requiredOfficialDocumentTypes.map(type => documentTypes.has(type)) : [])];
   const completion = completionSteps.filter(Boolean).length;
-  const conference = getConferenceProgress(overview?.items ?? []);
-  const submissionRequirements = getInventorySubmissionRequirements({ itemCount: overview?.items?.length ?? 0, memberCount: overview?.members?.length ?? 0, pendingConfirmationCount: conference.pending, documentTypes: overview?.documents?.map((document: any) => document.documentType) ?? [], requireDocuments: cycleType === "official" });
+  const submissionRequirements = getInventorySubmissionRequirements({ itemCount: overview?.items?.length ?? 0, memberCount: overview?.members?.length ?? 0, documentTypes: overview?.documents?.map((document: any) => document.documentType) ?? [], requireDocuments: cycleType === "official" });
 
   const openCommittee = () => {
     const existing = overview?.members?.map((member: any) => ({ name: member.name, jobTitle: member.jobTitle, masp: member.masp, isPresident: Boolean(member.isPresident) }));

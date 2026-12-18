@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   overviewQuery: vi.fn(() => ({ data: undefined, isLoading: false, refetch: vi.fn() })),
   schoolListQuery: vi.fn(() => ({ data: [], isLoading: false })),
   toastError: vi.fn(),
+  location: "/",
 }));
 
 const mutation = { mutate: vi.fn(), isPending: false };
@@ -16,7 +17,7 @@ let schools: any[] = [];
 let overview: any;
 
 vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: 999, role }, loading: false }) }));
-vi.mock("wouter", () => ({ useLocation: () => ["/", vi.fn()] }));
+vi.mock("wouter", () => ({ useLocation: () => [mocks.location, vi.fn()] }));
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({ school: { list: { invalidate: vi.fn() } } }),
@@ -34,7 +35,7 @@ vi.mock("@/components/BarcodeScannerDialog", () => ({ BarcodeScannerDialog: ({ o
 
 import Home from "./Home";
 
-afterEach(() => { cleanup(); role = "user"; schools = []; overview = undefined; mutation.mutate.mockClear(); mocks.overviewQuery.mockClear(); mocks.schoolListQuery.mockClear(); mocks.toastError.mockClear(); });
+afterEach(() => { cleanup(); role = "user"; schools = []; overview = undefined; mocks.location = "/"; mutation.mutate.mockClear(); mocks.overviewQuery.mockClear(); mocks.schoolListQuery.mockClear(); mocks.toastError.mockClear(); });
 
 describe("início sem vínculo escolar", () => {
   it("exibe orientação e mantém a consulta de inventário desativada", () => {
@@ -80,6 +81,31 @@ describe("início sem vínculo escolar", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Submeter para validação" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Submeter para validação" }));
     expect(mutation.mutate).toHaveBeenCalledWith({ cycleId: 56 });
+  });
+
+  it("permite submeter o inventário oficial a 100% mesmo com patrimônio importado pendente", async () => {
+    mocks.location = "/inventario";
+    schools = [{ id: 12, name: "Escola completa", schoolCode: "31234567", city: "Belo Horizonte" }];
+    overview = {
+      school: schools[0],
+      cycle: { id: 60, status: "draft" },
+      items: [{ id: 1, totalValue: "25.00", importStatus: "pending_confirmation" }],
+      members: [{ id: 1, name: "Ana", jobTitle: "Professora", masp: "1", isPresident: 1 }],
+      documents: [
+        { documentType: "opening_minutes" },
+        { documentType: "responsibility_term" },
+        { documentType: "closing_minutes" },
+        { documentType: "consolidated" },
+      ],
+      issues: [],
+      history: [],
+      notes: null,
+    };
+    render(<Home />);
+    await waitFor(() => expect(screen.getByText("100%")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Submeter para validação" }));
+    expect(mutation.mutate).toHaveBeenCalledWith({ cycleId: 60 });
+    expect(mocks.toastError).not.toHaveBeenCalled();
   });
 
   it("usa a redação em português brasileiro no acompanhamento do inventário", async () => {
