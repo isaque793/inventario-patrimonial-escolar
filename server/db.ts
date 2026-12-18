@@ -284,7 +284,7 @@ export async function getVisibleSchools(user: typeof users.$inferSelect) {
   return rows.map(row => row.school);
 }
 
-export async function userCanAccessSchool(user: typeof users.$inferSelect, schoolId: number) {
+export async function userCanAccessSchool(user: Pick<typeof users.$inferSelect, "id" | "role">, schoolId: number) {
   if (hasSchoolAccess(user.role, false)) return true;
   const db = await requireDb();
   const membership = await db

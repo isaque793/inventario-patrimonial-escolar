@@ -2,10 +2,16 @@ import type { Express } from "express";
 import { parse } from "cookie";
 import { COOKIE_NAME } from "@shared/const";
 import { getUserById, requireDb, userCanAccessSchool } from "../db";
-import { inventoryDocuments, inventoryCycles } from "../../drizzle/schema";
+import { inventoryDocuments, inventoryCycles, users } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
 import { storageGetSignedUrl } from "../storage";
 import { verifySessionToken } from "./session";
+
+type StorageUser = Pick<typeof users.$inferSelect, "id" | "role">;
+
+export async function canAccessStorageDocument(user: StorageUser, schoolId: number) {
+  return user.role === "manager" || userCanAccessSchool(user, schoolId);
+}
 
 export function registerStorageProxy(app: Express) {
   app.get("/api/storage/*", async (req, res) => {
@@ -61,7 +67,7 @@ export function registerStorageProxy(app: Express) {
           .limit(1)
       )[0];
 
-      if (!cycle || !(await userCanAccessSchool(user, cycle.schoolId))) {
+      if (!cycle || !(await canAccessStorageDocument(user, cycle.schoolId))) {
         res.status(403).json({ error: "You do not have access to this file" });
         return;
       }
